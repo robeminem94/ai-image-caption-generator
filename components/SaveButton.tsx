@@ -10,6 +10,7 @@ type SaveButtonProps = {
 
 export default function SaveButton({ record }: SaveButtonProps) {
   const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!saved) return;
@@ -19,17 +20,28 @@ export default function SaveButton({ record }: SaveButtonProps) {
   }, [saved]);
 
   function handleSave() {
-    saveResult(record);
-    setSaved(true);
+    const stored = saveResult(record);
+    setSaved(stored);
+    setFailed(!stored);
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleSave}
-      className="inline-flex items-center justify-center rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-800"
-    >
-      {saved ? "Saved" : "Save result"}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={handleSave}
+        className="inline-flex items-center justify-center rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-800"
+      >
+        {saved ? "Saved" : "Save result"}
+      </button>
+      {failed ? (
+        <p
+          role="alert"
+          className="order-last w-full rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+        >
+          Could not save this result. Your browser storage is full or blocked. Delete saved results and try again.
+        </p>
+      ) : null}
+    </>
   );
 }

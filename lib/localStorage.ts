@@ -9,7 +9,35 @@ let latestResultCache: SavedImageResult | null | undefined;
 let savedResultsCache: SavedImageResult[] | undefined;
 
 function isBrowser() {
-  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+  return typeof window !== "undefined";
+}
+
+type StorageName = "localStorage" | "sessionStorage";
+
+// Reading `window.localStorage` itself throws when the browser blocks storage.
+function readItem(storage: StorageName, key: string) {
+  try {
+    return window[storage].getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeItem(storage: StorageName, key: string, value: unknown) {
+  try {
+    window[storage].setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function removeItem(storage: StorageName, key: string) {
+  try {
+    window[storage].removeItem(key);
+  } catch {
+    // Storage is blocked, so there is nothing to remove.
+  }
 }
 
 function safeParse<T>(value: string | null, fallback: T): T {
@@ -22,11 +50,6 @@ function safeParse<T>(value: string | null, fallback: T): T {
   }
 }
 
-function resetStorageCaches() {
-  latestResultCache = undefined;
-  savedResultsCache = undefined;
-}
-
 function notifyStorageSubscribers() {
   if (!isBrowser()) return;
   window.dispatchEvent(new Event(STORAGE_CHANGE_EVENT));
@@ -36,9 +59,12 @@ export function subscribeToResultStorage(onStoreChange: () => void) {
   if (!isBrowser()) return () => undefined;
 
   function handleStorageChange() {
-    resetStorageCaches();
+    savedResultsCache = undefined;
     onStoreChange();
   }
+
+  // Changes made in another tab while nothing was subscribed were missed.
+  savedResultsCache = undefined;
 
   window.addEventListener("storage", handleStorageChange);
   window.addEventListener(STORAGE_CHANGE_EVENT, handleStorageChange);
@@ -57,46 +83,70 @@ export function createResultId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+// The latest result is not saved by the user, so it lives only as long as the tab.
 export function getLatestResult() {
   if (!isBrowser()) return null;
   if (latestResultCache !== undefined) return latestResultCache;
 
-  latestResultCache = safeParse<SavedImageResult | null>(localStorage.getItem(LATEST_RESULT_KEY), null);
+  // Earlier versions kept the full image in localStorage.
+  removeItem("localStorage", LATEST_RESULT_KEY);
+  latestResultCache = safeParse<SavedImageResult | null>(readItem("sessionStorage", LATEST_RESULT_KEY), null);
   return latestResultCache;
 }
 
 export function setLatestResult(result: SavedImageResult) {
   if (!isBrowser()) return;
+
+  // The cache keeps the result available in this tab even if it cannot be stored.
   latestResultCache = result;
-  localStorage.setItem(LATEST_RESULT_KEY, JSON.stringify(result));
+  removeItem("localStorage", LATEST_RESULT_KEY);
+  removeItem("sessionStorage", LATEST_RESULT_KEY);
+  if (!writeItem("sessionStorage", LATEST_RESULT_KEY, result)) {
+    writeItem("sessionStorage", LATEST_RESULT_KEY, { ...result, imagePreview: undefined });
+  }
   notifyStorageSubscribers();
+}
+
+export function clearLatestResult() {
+  if (!isBrowser()) return;
+  latestResultCache = null;
+  removeItem("sessionStorage", LATEST_RESULT_KEY);
+  notifyStorageSubscribers();
+}
+
+function readSavedResults() {
+  return safeParse<SavedImageResult[]>(readItem("localStorage", SAVED_RESULTS_KEY), []);
 }
 
 export function getSavedResults() {
   if (!isBrowser()) return [];
   if (savedResultsCache !== undefined) return savedResultsCache;
 
-  savedResultsCache = safeParse<SavedImageResult[]>(localStorage.getItem(SAVED_RESULTS_KEY), []);
+  savedResultsCache = readSavedResults();
   return savedResultsCache;
 }
 
+/** Returns false when the browser could not store the result, for example because storage is full. */
 export function saveResult(result: SavedImageResult) {
-  if (!isBrowser()) return [];
+  if (!isBrowser()) return false;
 
-  const existing = getSavedResults().filter((item) => item.id !== result.id);
+  // Read storage instead of the cache, so results saved in another tab are kept.
+  const existing = readSavedResults().filter((item) => item.id !== result.id);
   const next = [result, ...existing].slice(0, MAX_SAVED_RESULTS);
+  if (!writeItem("localStorage", SAVED_RESULTS_KEY, next)) return false;
+
   savedResultsCache = next;
-  localStorage.setItem(SAVED_RESULTS_KEY, JSON.stringify(next));
   notifyStorageSubscribers();
-  return next;
+  return true;
 }
 
 export function deleteSavedResult(id: string) {
-  if (!isBrowser()) return [];
+  if (!isBrowser()) return false;
 
-  const next = getSavedResults().filter((item) => item.id !== id);
+  const next = readSavedResults().filter((item) => item.id !== id);
+  if (!writeItem("localStorage", SAVED_RESULTS_KEY, next)) return false;
+
   savedResultsCache = next;
-  localStorage.setItem(SAVED_RESULTS_KEY, JSON.stringify(next));
   notifyStorageSubscribers();
-  return next;
+  return true;
 }

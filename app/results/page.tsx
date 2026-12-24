@@ -8,7 +8,7 @@ import ImagePreview from "@/components/ImagePreview";
 import PageHeader from "@/components/PageHeader";
 import ResultsGrid from "@/components/ResultsGrid";
 import SaveButton from "@/components/SaveButton";
-import { getLatestResult, subscribeToResultStorage } from "@/lib/localStorage";
+import { clearLatestResult, getLatestResult, subscribeToResultStorage } from "@/lib/localStorage";
 import type { ImageAnalysisResult, SavedImageResult } from "@/lib/types";
 
 function formatResultForCopy(result: ImageAnalysisResult) {
@@ -86,11 +86,24 @@ export default function ResultsPage() {
               <CopyButton value={formatResultForCopy(record.result)} label="Copy all results" />
               <SaveButton record={record} />
               <Link
+                href="/saved"
+                className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:text-slate-950"
+              >
+                View saved results
+              </Link>
+              <Link
                 href="/analyze"
                 className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:text-slate-950"
               >
                 Analyze another image
               </Link>
+              <button
+                type="button"
+                onClick={clearLatestResult}
+                className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:text-rose-700"
+              >
+                Clear result
+              </button>
             </div>
           </div>
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import ImageUpload from "@/components/ImageUpload";
 import PageHeader from "@/components/PageHeader";
 import { createResultId, setLatestResult } from "@/lib/localStorage";
+import { createThumbnail } from "@/lib/thumbnail";
 import { fileToDataUrl, validateImageFile } from "@/lib/validation";
 import { LANGUAGES, TONES, type ImageAnalysisInput, type ImageAnalysisResult, type OutputLanguage } from "@/lib/types";
 
@@ -62,7 +63,7 @@ export default function AnalyzePage() {
       setLatestResult({
         id: createResultId(),
         fileName: file.name,
-        imagePreview: imageBase64,
+        imagePreview: await createThumbnail(imageBase64),
         tone,
         language,
         result,
