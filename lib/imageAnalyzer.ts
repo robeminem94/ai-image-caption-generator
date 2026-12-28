@@ -1,4 +1,5 @@
 import type { ImageAnalysisInput, ImageAnalysisResult } from "@/lib/types";
+import { ImageAnalysisError } from "@/lib/errors";
 import { getOpenAIClient } from "@/lib/openai";
 
 const analysisJsonSchema = {
@@ -100,6 +101,14 @@ Rules:
 - Suggested hashtags should be relevant and not excessive.`;
 }
 
+function parseContent(content: string | null | undefined): unknown {
+  try {
+    return JSON.parse(content ?? "");
+  } catch {
+    throw new ImageAnalysisError("The AI model returned an unusable response. Please try again.", 502);
+  }
+}
+
 export async function analyzeImage(input: ImageAnalysisInput): Promise<ImageAnalysisResult> {
   const openai = getOpenAIClient();
 
@@ -136,11 +145,15 @@ export async function analyzeImage(input: ImageAnalysisInput): Promise<ImageAnal
     ],
   });
 
-  const content = response.choices[0]?.message?.content;
+  const choice = response.choices[0];
 
-  if (!content) {
-    throw new Error("The AI model returned an empty response.");
+  if (choice?.message?.refusal || choice?.finish_reason === "content_filter") {
+    throw new ImageAnalysisError("The AI model declined to describe this image. Please try a different image.", 422);
   }
 
-  return normalizeResult(JSON.parse(content));
+  if (choice?.finish_reason === "length") {
+    throw new ImageAnalysisError("The AI response was too long and got cut off. Please try again.", 502);
+  }
+
+  return normalizeResult(parseContent(choice?.message?.content));
 }

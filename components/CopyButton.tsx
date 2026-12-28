@@ -9,19 +9,25 @@ type CopyButtonProps = {
 };
 
 export default function CopyButton({ value, label, className }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
-    if (!copied) return;
+    if (status === "idle") return;
 
-    const timeout = window.setTimeout(() => setCopied(false), 1800);
+    const timeout = window.setTimeout(() => setStatus("idle"), 1800);
     return () => window.clearTimeout(timeout);
-  }, [copied]);
+  }, [status]);
 
   async function handleCopy() {
     if (!value.trim()) return;
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
+
+    try {
+      // navigator.clipboard is undefined outside a secure context (https or localhost).
+      await navigator.clipboard.writeText(value);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
   }
 
   return (
@@ -31,7 +37,7 @@ export default function CopyButton({ value, label, className }: CopyButtonProps)
       disabled={!value.trim()}
       className={`inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 ${className ?? ""}`}
     >
-      {copied ? "Copied" : label}
+      {status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : label}
     </button>
   );
 }

@@ -14,6 +14,13 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Phones have a second header row: keep page tops clear of the taller sticky header. */
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-top: 8rem;
+  }
+}
+
 body {
   min-height: 100vh;
   background:

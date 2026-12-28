@@ -40,6 +40,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 Analyze
               </Link>
             </nav>
+            <nav
+              aria-label="Mobile"
+              className="flex justify-center gap-4 border-t border-slate-100 text-sm font-medium text-slate-600 sm:hidden"
+            >
+              {navigation.map((item) => (
+                <Link key={item.href} href={item.href} className="px-3 py-3 transition hover:text-slate-950">
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
           </header>
           <main className="flex-1">{children}</main>
           <footer className="border-t border-white/70 bg-white/60">
